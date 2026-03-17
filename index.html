@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管网流阻计算工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    
+    <!-- 配置Tailwind自定义颜色和字体 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#36CFC9',
+                        accent: '#722ED1',
+                        neutral: '#F5F7FA',
+                        'neutral-dark': '#4E5969',
+                        success: '#52C41A',
+                        warning: '#FAAD14',
+                        danger: '#FF4D4F',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .card-shadow {
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            }
+            .tab-active {
+                @apply border-primary text-primary font-medium;
+            }
+            .input-focus {
+                @apply focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans text-gray-800 min-h-screen flex flex-col">
+    <!-- 顶部导航栏 -->
+    <header class="bg-white shadow-sm sticky top-0 z-50 transition-all duration-300">
+        <div class="container mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <i class="fa fa-pipe text-primary text-2xl"></i>
+                <h1 class="text-xl md:text-2xl font-bold text-gray-800">管网流阻计算工具</h1>
+            </div>
+            <div class="hidden md:flex items-center space-x-6">
+                <button class="text-gray-600 hover:text-primary transition-colors">
+                    <i class="fa fa-question-circle mr-1"></i>By Simon
+                </button>
+                <button class="text-gray-600 hover:text-primary transition-colors">
+                    <i class="fa fa-book mr-1"></i>管阻计算
+                </button>
+                <button class="bg-primary/10 text-primary px-4 py-2 rounded-lg hover:bg-primary/20 transition-colors">
+                    <i class="fa fa-save mr-1"></i>保存计算
+                </button>
+            </div>
+            <button class="md:hidden text-gray-600">
+                <i class="fa fa-bars text-xl"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主要内容区域 -->
+    <main class="flex-grow container mx-auto px-4 py-6 md:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 左侧输入区域 -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- 流量参数卡片 -->
+                <div class="bg-white rounded-xl p-5 card-shadow transition-all hover:shadow-lg">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fa fa-tint text-primary mr-2"></i>流量参数
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">流量 (m³/h)</label>
+                            <input type="number" id="flowRate" value="10" min="0.001" step="0.1" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">流体密度 (kg/m³)</label>
+                            <input type="number" id="fluidDensity" value="1000" min="0.001" step="0.1" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">动力粘度 (Pa·s)</label>
+                            <input type="number" id="dynamicViscosity" value="0.001" min="0.000001" step="0.000001" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">管道粗糙度 (mm)</label>
+                            <input type="number" id="roughness" value="0.045" min="0" step="0.001" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 管道参数卡片 -->
+                <div class="bg-white rounded-xl p-5 card-shadow transition-all hover:shadow-lg">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fa fa-ruler-combined text-primary mr-2"></i>管道参数
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">管道长度 (m)</label>
+                            <input type="number" id="pipeLength" value="10" min="0.1" step="0.1" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">管道内径 (mm)</label>
+                            <input type="number" id="pipeDiameter" value="100" min="1" step="1" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">管道材质</label>
+                            <select id="pipeMaterial" class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                                <option value="steel">钢管</option>
+                                <option value="copper">铜管</option>
+                                <option value="plastic">塑料管</option>
+                                <option value="castIron">铸铁管</option>
+                                <option value="concrete">混凝土管</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">管道数量</label>
+                            <input type="number" id="pipeCount" value="1" min="1" step="1" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 弯头参数选项卡 -->
+                <div class="bg-white rounded-xl p-5 card-shadow transition-all hover:shadow-lg">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fa fa-share-alt text-primary mr-2"></i>弯头参数
+                    </h2>
+                    
+                    <!-- 弯头类型选项卡 -->
+                    <div class="border-b border-gray-200 mb-4">
+                        <div class="flex space-x-8">
+                            <button class="弯头类型-tab py-2 border-b-2 border-transparent tab-active" data-type="elbow90">90°弯头</button>
+                            <button class="弯头类型-tab py-2 border-b-2 border-transparent" data-type="elbow45">45°弯头</button>
+                            <button class="弯头类型-tab py-2 border-b-2 border-transparent" data-type="tee">三通</button>
+                            <button class="弯头类型-tab py-2 border-b-2 border-transparent" data-type="return">回弯</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 弯头参数内容 -->
+                    <div class="弯头类型-content" id="elbow90-content">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">90°弯头类型</label>
+                                <select id="elbow90Type" class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                                    <option value="longRadius">长半径弯头 (r = 1.5D)</option>
+                                    <option value="shortRadius">短半径弯头 (r = 1.0D)</option>
+                                    <option value="mitered">斜接弯头</option>
+                                    <option value="threaded">螺纹弯头</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">90°弯头数量</label>
+                                <input type="number" id="elbow90Count" value="1" min="0" step="1" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">局部阻力系数 (K)</label>
+                                <input type="number" id="elbow90Coeff" value="0.7" min="0" step="0.01" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="弯头类型-content hidden" id="elbow45-content">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">45°弯头类型</label>
+                                <select id="elbow45Type" class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                                    <option value="longRadius">长半径弯头 (r = 1.5D)</option>
+                                    <option value="shortRadius">短半径弯头 (r = 1.0D)</option>
+                                    <option value="mitered">斜接弯头</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">45°弯头数量</label>
+                                <input type="number" id="elbow45Count" value="1" min="0" step="1" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">局部阻力系数 (K)</label>
+                                <input type="number" id="elbow45Coeff" value="0.35" min="0" step="0.01" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="弯头类型-content hidden" id="tee-content">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">三通类型</label>
+                                <select id="teeType" class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                                    <option value="straight">直通流</option>
+                                    <option value="branch">支流</option>
+                                    <option value="reducing">异径三通</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">三通数量</label>
+                                <input type="number" id="teeCount" value="1" min="0" step="1" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">局部阻力系数 (K)</label>
+                                <input type="number" id="teeCoeff" value="0.4" min="0" step="0.01" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="弯头类型-content hidden" id="return-content">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">回弯类型</label>
+                                <select id="returnType" class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                                    <option value="standard">标准回弯</option>
+                                    <option value="flanged">法兰回弯</option>
+                                    <option value="threaded">螺纹回弯</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">回弯数量</label>
+                                <input type="number" id="returnCount" value="1" min="0" step="1" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">局部阻力系数 (K)</label>
+                                <input type="number" id="returnCoeff" value="1.8" min="0" step="0.01" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 阀门参数选项卡 -->
+                <div class="bg-white rounded-xl p-5 card-shadow transition-all hover:shadow-lg">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fa fa-sliders text-primary mr-2"></i>阀门参数
+                    </h2>
+                    
+                    <!-- 阀门类型选项卡 -->
+                    <div class="border-b border-gray-200 mb-4">
+                        <div class="flex flex-wrap gap-4">
+                            <button class="阀门类型-tab py-2 border-b-2 border-transparent tab-active" data-type="gate">闸阀</button>
+                            <button class="阀门类型-tab py-2 border-b-2 border-transparent" data-type="globe">截止阀</button>
+                            <button class="阀门类型-tab py-2 border-b-2 border-transparent" data-type="ball">球阀</button>
+                            <button class="阀门类型-tab py-2 border-b-2 border-transparent" data-type="butterfly">蝶阀</button>
+                            <button class="阀门类型-tab py-2 border-b-2 border-transparent" data-type="check">止回阀</button>
+                            <button class="阀门类型-tab py-2 border-b-2 border-transparent" data-type="safety">安全阀</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 阀门参数内容 -->
+                    <div class="阀门类型-content" id="gate-content">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">闸阀类型</label>
+                                <select id="gateType" class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                                    <option value="fullOpen">全开闸阀</option>
+                                    <option value="partOpen">部分开启闸阀</option>
+                                    <option value="flanged">法兰闸阀</option>
+                                    <option value="threaded">螺纹闸阀</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">闸阀数量</label>
+                                <input type="number" id="gateCount" value="1" min="0" step="1" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">局部阻力系数 (K)</label>
+                                <input type="number" id="gateCoeff" value="0.15" min="0" step="0.01" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="阀门类型-content hidden" id="globe-content">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">截止阀类型</label>
+                                <select id="globeType" class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                                    <option value="standard">标准截止阀</option>
+                                    <option value="angle">角式截止阀</option>
+                                    <option value="yType">Y型截止阀</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">截止阀数量</label>
+                                <input type="number" id="globeCount" value="1" min="0" step="1" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">局部阻力系数 (K)</label>
+                                <input type="number" id="globeCoeff" value="6.0" min="0" step="0.01" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="阀门类型-content hidden" id="ball-content">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">球阀类型</label>
+                                <select id="ballType" class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                                    <option value="fullBore">全通径球阀</option>
+                                    <option value="reducedBore">缩径球阀</option>
+                                    <option value="vPort">V型球阀</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">球阀数量</label>
+                                <input type="number" id="ballCount" value="1" min="0" step="1" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">局部阻力系数 (K)</label>
+                                <input type="number" id="ballCoeff" value="0.5" min="0" step="0.01" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="阀门类型-content hidden" id="butterfly-content">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">蝶阀类型</label>
+                                <select id="butterflyType" class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                                    <option value="centric">中心型蝶阀</option>
+                                    <option value="eccentric">偏心型蝶阀</option>
+                                    <option value="highPerformance">高性能蝶阀</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">蝶阀数量</label>
+                                <input type="number" id="butterflyCount" value="1" min="0" step="1" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">局部阻力系数 (K)</label>
+                                <input type="number" id="butterflyCoeff" value="0.2" min="0" step="0.01" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="阀门类型-content hidden" id="check-content">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">止回阀类型</label>
+                                <select id="checkType" class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                                    <option value="swing">旋启式止回阀</option>
+                                    <option value="lift">升降式止回阀</option>
+                                    <option value="ball">球式止回阀</option>
+                                    <option value="piston">活塞式止回阀</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">止回阀数量</label>
+                                <input type="number" id="checkCount" value="1" min="0" step="1" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">局部阻力系数 (K)</label>
+                                <input type="number" id="checkCoeff" value="2.0" min="0" step="0.01" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="阀门类型-content hidden" id="safety-content">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">安全阀类型</label>
+                                <select id="safetyType" class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                                    <option value="springLoaded">弹簧式安全阀</option>
+                                    <option value="pilotOperated">先导式安全阀</option>
+                                    <option value="ruptureDisk">爆破片安全阀</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">安全阀数量</label>
+                                <input type="number" id="safetyCount" value="1" min="0" step="1" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">局部阻力系数 (K)</label>
+                                <input type="number" id="safetyCoeff" value="3.0" min="0" step="0.01" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus transition-all">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 计算按钮 -->
+                <div class="flex justify-center py-4">
+                    <button id="calculateBtn" class="bg-primary hover:bg-primary/90 text-white px-8 py-3 rounded-lg font-medium transition-all transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-primary/50 flex items-center">
+                        <i class="fa fa-calculator mr-2"></i>计算流阻
+                    </button>
+                    <button id="resetBtn" class="ml-4 bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-medium transition-all">
+                        <i class="fa fa-refresh mr-1"></i>重置
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右侧结果展示区域 -->
+            <div class="space-y-6">
+                <!-- 计算结果卡片 -->
+                <div class="bg-white rounded-xl p-5 card-shadow transition-all hover:shadow-lg">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fa fa-chart-line text-primary mr-2"></i>计算结果
+                    </h2>
+                    
+                    <div id="results" class="space-y-4">
+                        <div class="p-4 bg-gray-50 rounded-lg border border-gray-100">
+                            <h3 class="text-sm font-medium text-gray-500 mb-2">请点击计算按钮获取结果</h3>
+                            <p class="text-gray-400 text-sm">输入参数后，系统将计算管道沿程阻力和各种局部阻力，并给出总阻力损失</p>
+                        </div>
+                        
+                        <!-- 结果将通过JS动态填充 -->
+                    </div>
+                </div>
+                
+                <!-- 流阻分布图表 -->
+                <div class="bg-white rounded-xl p-5 card-shadow transition-all hover:shadow-lg">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fa fa-pie-chart text-primary mr-2"></i>流阻分布
+                    </h2>
+                    <div class="h-64">
+                        <canvas id="resistanceChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- 流体特性卡片 -->
+                <div class="bg-white rounded-xl p-5 card-shadow transition-all hover:shadow-lg">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fa fa-info-circle text-primary mr-2"></i>流体特性
+                    </h2>
+                    <div id="fluidProperties" class="space-y-3 text-sm">
+                        <div class="flex justify-between py-1 border-b border-gray-100">
+                            <span class="text-gray-600">雷诺数 (Re):</span>
+                            <span class="font-medium">-</span>
+                        </div>
+                        <div class="flex justify-between py-1 border-b border-gray-100">
+                            <span class="text-gray-600">流速 (m/s):</span>
+                            <span class="font-medium">-</span>
+                        </div>
+                        <div class="flex justify-between py-1 border-b border-gray-100">
+                            <span class="text-gray-600">流动状态:</span>
+                            <span class="font-medium">-</span>
+                        </div>
+                        <div class="flex justify-between py-1 border-b border-gray-100">
+                            <span class="text-gray-600">管道截面积 (m²):</span>
+                            <span class="font-medium">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    
+
+    <!-- 计算逻辑和交互脚本 -->
+    <script>
+        // 初始化图表
+        const ctx = document.getElementById('resistanceChart').getContext('2d');
+        const resistanceChart = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: ['沿程阻力', '弯头阻力', '阀门阻力'],
+                datasets: [{
+                    data: [0, 0, 0],
+                    backgroundColor: [
+                        '#165DFF',
+                        '#36CFC9',
+                        '#722ED1'
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const label = context.label || '';
+                                const value = context.raw || 0;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
+                                return `${label}: ${value.toFixed(2)} Pa (${percentage}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // 选项卡切换功能
+        document.querySelectorAll('.弯头类型-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                // 移除所有选项卡的活跃状态
+                document.querySelectorAll('.弯头类型-tab').forEach(t => {
+                    t.classList.remove('tab-active');
+                });
+                
+                // 隐藏所有内容
+                document.querySelectorAll('.弯头类型-content').forEach(content => {
+                    content.classList.add('hidden');
+                });
+                
+                // 激活当前选项卡
+                tab.classList.add('tab-active');
+                
+                // 显示对应内容
+                const type = tab.getAttribute('data-type');
+                document.getElementById(`${type}-content`).classList.remove('hidden');
+            });
+        });
+
+        document.querySelectorAll('.阀门类型-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                // 移除所有选项卡的活跃状态
+                document.querySelectorAll('.阀门类型-tab').forEach(t => {
+                    t.classList.remove('tab-active');
+                });
+                
+                // 隐藏所有内容
+                document.querySelectorAll('.阀门类型-content').forEach(content => {
+                    content.classList.add('hidden');
+                });
+                
+                // 激活当前选项卡
+                tab.classList.add('tab-active');
+                
+                // 显示对应内容
+                const type = tab.getAttribute('data-type');
+                document.getElementById(`${type}-content`).classList.remove('hidden');
+            });
+        });
+
+        // 计算按钮点击事件
+        document.getElementById('calculateBtn').addEventListener('click', calculateResistance);
+        
+        // 重置按钮点击事件
+        document.getElementById('resetBtn').addEventListener('click', resetForm);
+
+        // 计算流阻的函数
+        function calculateResistance() {
+            // 获取输入参数
+            const flowRate = parseFloat(document.getElementById('flowRate').value); // m³/h
+            const pipeLength = parseFloat(document.getElementById('pipeLength').value); // m
+            const pipeDiameter = parseFloat(document.getElementById('pipeDiameter').value) / 1000; // 转换为米
+            const pipeCount = parseInt(document.getElementById('pipeCount').value);
+            const fluidDensity = parseFloat(document.getElementById('fluidDensity').value); // kg/m³
+            const dynamicViscosity = parseFloat(document.getElementById('dynamicViscosity').value); // Pa·s
+            const roughness = parseFloat(document.getElementById('roughness').value) / 1000; // 转换为米
+            
+            // 计算流速 (m/s)
+            const flowRate_m3s = flowRate / 3600; // 转换为 m³/s
+            const pipeArea = Math.PI * Math.pow(pipeDiameter / 2, 2); // 管道截面积 m²
+            const velocity = flowRate_m3s / pipeArea; // 流速 m/s
+            
+            // 计算雷诺数
+            const reynoldsNumber = (fluidDensity * velocity * pipeDiameter) / dynamicViscosity;
+            
+            // 确定流动状态
+            let flowRegime = "层流";
+            if (reynoldsNumber > 4000) {
+                flowRegime = "湍流";
+            } else if (reynoldsNumber > 2000) {
+                flowRegime = "过渡流";
+            }
+            
+            // 计算沿程阻力系数 (f)
+            let frictionFactor;
+            if (reynoldsNumber <= 2000) {
+                // 层流状态，使用泊肃叶公式
+                frictionFactor = 64 / reynoldsNumber;
+            } else {
+                // 湍流状态，使用Colebrook-White方程的近似解
+                const relativeRoughness = roughness / pipeDiameter;
+                frictionFactor = 0.25 / Math.pow(Math.log10(relativeRoughness / 3.7 + 5.74 / Math.pow(reynoldsNumber, 0.9)), 2);
+            }
+            
+            // 计算沿程阻力损失 (Pa)
+            const majorLoss = pipeCount * frictionFactor * (pipeLength / pipeDiameter) * (fluidDensity * Math.pow(velocity, 2) / 2);
+            
+            // 计算弯头阻力
+            const elbow90Count = parseInt(document.getElementById('elbow90Count').value);
+            const elbow90Coeff = parseFloat(document.getElementById('elbow90Coeff').value);
+            const elbow45Count = parseInt(document.getElementById('elbow45Count').value);
+            const elbow45Coeff = parseFloat(document.getElementById('elbow45Coeff').value);
+            const teeCount = parseInt(document.getElementById('teeCount').value);
+            const teeCoeff = parseFloat(document.getElementById('teeCoeff').value);
+            const returnCount = parseInt(document.getElementById('returnCount').value);
+            const returnCoeff = parseFloat(document.getElementById('returnCoeff').value);
+            
+            const elbowLoss = (elbow90Count * elbow90Coeff + elbow45Count * elbow45Coeff + 
+                              teeCount * teeCoeff + returnCount * returnCoeff) * 
+                              (fluidDensity * Math.pow(velocity, 2) / 2);
+            
+            // 计算阀门阻力
+            const gateCount = parseInt(document.getElementById('gateCount').value);
+            const gateCoeff = parseFloat(document.getElementById('gateCoeff').value);
+            const globeCount = parseInt(document.getElementById('globeCount').value);
+            const globeCoeff = parseFloat(document.getElementById('globeCoeff').value);
+            const ballCount = parseInt(document.getElementById('ballCount').value);
+            const ballCoeff = parseFloat(document.getElementById('ballCoeff').value);
+            const butterflyCount = parseInt(document.getElementById('butterflyCount').value);
+            const butterflyCoeff = parseFloat(document.getElementById('butterflyCoeff').value);
+            const checkCount = parseInt(document.getElementById('checkCount').value);
+            const checkCoeff = parseFloat(document.getElementById('checkCoeff').value);
+            const safetyCount = parseInt(document.getElementById('safetyCount').value);
+            const safetyCoeff = parseFloat(document.getElementById('safetyCoeff').value);
+            
+            const valveLoss = (gateCount * gateCoeff + globeCount * globeCoeff + ballCount * ballCoeff +
+                              butterflyCount * butterflyCoeff + checkCount * checkCoeff + 
+                              safetyCount * safetyCoeff) * (fluidDensity * Math.pow(velocity, 2) / 2);
+            
+            // 总阻力损失
+            const totalLoss = majorLoss + elbowLoss + valveLoss;
+            
+            // 更新结果显示
+            updateResults(majorLoss, elbowLoss, valveLoss, totalLoss);
+            
+            // 更新流体特性
+            updateFluidProperties(reynoldsNumber, velocity, flowRegime, pipeArea);
+            
+            // 更新图表
+            updateChart(majorLoss, elbowLoss, valveLoss);
+            
+            // 添加计算完成的动画效果
+            const resultsElement = document.getElementById('results');
+            resultsElement.classList.add('animate-pulse');
+            setTimeout(() => {
+                resultsElement.classList.remove('animate-pulse');
+            }, 1000);
+        }
+
+        // 更新结果显示
+        function updateResults(majorLoss, elbowLoss, valveLoss, totalLoss) {
+            const resultsElement = document.getElementById('results');
+            resultsElement.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 bg-blue-50 rounded-lg border border-blue-100">
+                        <h3 class="text-sm font-medium text-blue-700 mb-1">沿程阻力损失</h3>
+                        <p class="text-2xl font-semibold text-blue-800">${majorLoss.toFixed(2)} Pa</p>
+                        <p class="text-xs text-blue-600 mt-1">管道摩擦产生的阻力</p>
+                    </div>
+                    
+                    <div class="p-4 bg-cyan-50 rounded-lg border border-cyan-100">
+                        <h3 class="text-sm font-medium text-cyan-700 mb-1">弯头阻力损失</h3>
+                        <p class="text-2xl font-semibold text-cyan-800">${elbowLoss.toFixed(2)} Pa</p>
+                        <p class="text-xs text-cyan-600 mt-1">各种弯头产生的局部阻力</p>
+                    </div>
+                    
+                    <div class="p-4 bg-purple-50 rounded-lg border border-purple-100">
+                        <h3 class="text-sm font-medium text-purple-700 mb-1">阀门阻力损失</h3>
+                        <p class="text-2xl font-semibold text-purple-800">${valveLoss.toFixed(2)} Pa</p>
+                        <p class="text-xs text-purple-600 mt-1">各种阀门产生的局部阻力</p>
+                    </div>
+                    
+                    <div class="p-4 bg-primary/10 rounded-lg border border-primary/20">
+                        <h3 class="text-sm font-medium text-primary mb-1">总阻力损失</h3>
+                        <p class="text-2xl font-semibold text-primary">${totalLoss.toFixed(2)} Pa</p>
+                        <p class="text-xs text-primary/80 mt-1">所有阻力的总和</p>
+                    </div>
+                </div>
+                
+                <div class="mt-4 p-3 bg-gray-50 rounded-lg text-sm text-gray-600">
+                    <p><i class="fa fa-info-circle text-primary mr-1"></i> 阻力损失计算基于流体力学基本公式，适用于工程估算。实际应用中可能需要考虑更多因素。</p>
+                </div>
+            `;
+        }
+
+        // 更新流体特性显示
+        function updateFluidProperties(reynoldsNumber, velocity, flowRegime, pipeArea) {
+            const propertiesElement = document.getElementById('fluidProperties');
+            propertiesElement.innerHTML = `
+                <div class="flex justify-between py-1 border-b border-gray-100">
+                    <span class="text-gray-600">雷诺数 (Re):</span>
+                    <span class="font-medium">${reynoldsNumber.toFixed(0)}</span>
+                </div>
+                <div class="flex justify-between py-1 border-b border-gray-100">
+                    <span class="text-gray-600">流速 (m/s):</span>
+                    <span class="font-medium">${velocity.toFixed(3)}</span>
+                </div>
+                <div class="flex justify-between py-1 border-b border-gray-100">
+                    <span class="text-gray-600">流动状态:</span>
+                    <span class="font-medium ${flowRegime === '层流' ? 'text-green-600' : flowRegime === '过渡流' ? 'text-yellow-600' : 'text-orange-600'}">${flowRegime}</span>
+                </div>
+                <div class="flex justify-between py-1 border-b border-gray-100">
+                    <span class="text-gray-600">管道截面积 (m²):</span>
+                    <span class="font-medium">${pipeArea.toFixed(6)}</span>
+                </div>
+            `;
+        }
+
+        // 更新图表数据
+        function updateChart(majorLoss, elbowLoss, valveLoss) {
+            resistanceChart.data.datasets[0].data = [majorLoss, elbowLoss, valveLoss];
+            resistanceChart.update();
+        }
+
+        // 重置表单
+        function resetForm() {
+            // 重置所有输入字段为默认值
+            document.getElementById('fluidType').value = 'water';
+            document.getElementById('fluidTemp').value = '20';
+            document.getElementById('flowRate').value = '10';
+            document.getElementById('fluidDensity').value = '1000';
+            document.getElementById('dynamicViscosity').value = '0.001';
+            document.getElementById('roughness').value = '0.045';
+            
+            document.getElementById('pipeLength').value = '10';
+            document.getElementById('pipeDiameter').value = '100';
+            document.getElementById('pipeMaterial').value = 'steel';
+            document.getElementById('pipeCount').value = '1';
+            
+            document.getElementById('elbow90Count').value = '1';
+            document.getElementById('elbow90Coeff').value = '0.7';
+            document.getElementById('elbow45Count').value = '1';
+            document.getElementById('elbow45Coeff').value = '0.35';
+            document.getElementById('teeCount').value = '1';
+            document.getElementById('teeCoeff').value = '0.4';
+            document.getElementById('returnCount').value = '1';
+            document.getElementById('returnCoeff').value = '1.8';
+            
+            document.getElementById('gateCount').value = '1';
+            document.getElementById('gateCoeff').value = '0.15';
+            document.getElementById('globeCount').value = '1';
+            document.getElementById('globeCoeff').value = '6.0';
+            document.getElementById('ballCount').value = '1';
+            document.getElementById('ballCoeff').value = '0.5';
+            document.getElementById('butterflyCount').value = '1';
+            document.getElementById('butterflyCoeff').value = '0.2';
+            document.getElementById('checkCount').value = '1';
+            document.getElementById('checkCoeff').value = '2.0';
+            document.getElementById('safetyCount').value = '1';
+            document.getElementById('safetyCoeff').value = '3.0';
+            
+            // 重置结果显示
+            const resultsElement = document.getElementById('results');
+            resultsElement.innerHTML = `
+                <div class="p-4 bg-gray-50 rounded-lg border border-gray-100">
+                    <h3 class="text-sm font-medium text-gray-500 mb-2">请点击计算按钮获取结果</h3>
+                    <p class="text-gray-400 text-sm">输入参数后，系统将计算管道沿程阻力和各种局部阻力，并给出总阻力损失</p>
+                </div>
+            `;
+            
+            // 重置流体特性
+            updateFluidProperties(0, 0, '-', 0);
+            
+            // 重置图表
+            resistanceChart.data.datasets[0].data = [0, 0, 0];
+            resistanceChart.update();
+            
+            // 显示第一个选项卡
+            document.querySelectorAll('.弯头类型-tab')[0].click();
+            document.querySelectorAll('.阀门类型-tab')[0].click();
+        }
+
+        // 滚动时导航栏效果
+        window.addEventListener('scroll', () => {
+            const header = document.querySelector('header');
+            if (window.scrollY > 10) {
+                header.classList.add('py-2', 'shadow');
+                header.classList.remove('py-4');
+            } else {
+                header.classList.add('py-4');
+                header.classList.remove('py-2', 'shadow');
+            }
+        });
+    </script>
+</body>
+</html>
